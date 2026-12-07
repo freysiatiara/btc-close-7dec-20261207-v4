@@ -16,6 +16,7 @@ level, with the 6 Dec high now support.
 """
 
 import os
+import re
 
 ENTRY_TEXT = (
     "Bitcoin closes at $48,350 on 7 December. "
@@ -38,8 +39,23 @@ def resolve_output_path():
     return "/output/entry.txt"
 
 
+def validate_price_consistency(text):
+    """Guard: the called close must sit between $48,000 and the 7 Dec
+    high, and above the 6 Dec high — otherwise the reasoning is
+    internally inconsistent and the entry must not be written."""
+    amounts = [int(n.replace(",", "")) for n in re.findall(r"\$([\d,]+)", text)]
+    if len(amounts) != 4:
+        raise SystemExit("entry must cite exactly four price levels")
+    close, high_7dec, cleared, high_6dec = amounts
+    if not (cleared < close < high_7dec):
+        raise SystemExit("close must clear $48,000 and sit under the 7 Dec high")
+    if not close > high_6dec:
+        raise SystemExit("close must be above the 6 Dec high (now support)")
+
+
 def main():
     text = ENTRY_TEXT
+    validate_price_consistency(text)
     if not (1 <= len(text) <= 240):
         raise SystemExit("entry text must be 1-240 characters")
     path = resolve_output_path()
